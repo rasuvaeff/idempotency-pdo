@@ -60,6 +60,12 @@ final readonly class MysqlDialect implements Dialect
 
     /**
      * `body` is `longtext`: `text` holds 65,535 bytes here.
+     *
+     * `key` is `varbinary`. A `varchar` compares by the collation of the
+     * table, and the defaults of both servers ignore case: a request under
+     * `order-1` would be answered with the record of `Order-1`. No binary
+     * collation carries the same name on both servers, so the column is
+     * bytes.
      */
     #[\Override]
     public function schema(TableName $table): array
@@ -71,7 +77,7 @@ final readonly class MysqlDialect implements Dialect
         return [
             <<<SQL
                 CREATE TABLE {$name} (
-                    `key` varchar(255) NOT NULL PRIMARY KEY,
+                    `key` varbinary(255) NOT NULL PRIMARY KEY,
                     `fingerprint` varchar(64) NOT NULL,
                     `status_code` smallint NOT NULL DEFAULT 0,
                     `headers` text NOT NULL,

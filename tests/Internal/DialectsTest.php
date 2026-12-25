@@ -103,14 +103,14 @@ final class DialectsTest
             . ' "claimed" boolean NOT NULL DEFAULT FALSE, "body_encoding" varchar(16) NOT NULL DEFAULT \'plain\' )');
     }
 
-    public function mysqlSchemaWidensTheBody(): void
+    public function mysqlSchemaWidensTheBodyAndComparesTheKeyByteForByte(): void
     {
         $dialect = new MysqlDialect();
 
         Assert::same(\array_slice($dialect->schema(new TableName('keys')), 1), ['CREATE INDEX `idx_keys_expires_at` ON `keys` (`expires_at`)']);
         Assert::same(\array_slice($dialect->schema(new TableName('app.keys')), 1), ['CREATE INDEX `idx_app_keys_expires_at` ON `app`.`keys` (`expires_at`)']);
         Assert::same($this->squash($dialect->schema(new TableName('app.keys'))[0]), 'CREATE TABLE `app`.`keys` ('
-            . ' `key` varchar(255) NOT NULL PRIMARY KEY, `fingerprint` varchar(64) NOT NULL, `status_code` smallint NOT NULL DEFAULT 0,'
+            . ' `key` varbinary(255) NOT NULL PRIMARY KEY, `fingerprint` varchar(64) NOT NULL, `status_code` smallint NOT NULL DEFAULT 0,'
             . ' `headers` text NOT NULL, `body` longtext NOT NULL, `expires_at` varchar(30) NOT NULL,'
             . ' `claimed` boolean NOT NULL DEFAULT FALSE, `body_encoding` varchar(16) NOT NULL DEFAULT \'plain\' )');
     }

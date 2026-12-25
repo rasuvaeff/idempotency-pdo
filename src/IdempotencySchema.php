@@ -12,8 +12,10 @@ use Rasuvaeff\IdempotencyPdo\Internal\TableName;
  * migration of whatever tool the application already uses. The package runs
  * no migrations of its own.
  *
- * The table is the one `rasuvaeff/yii3-idempotency-db` creates, so both
- * storages can work on the same rows.
+ * The table has the columns and the index of the one
+ * `rasuvaeff/yii3-idempotency-db` creates, so both storages can work on the
+ * same rows. On MySQL and MariaDB `key` is `varbinary` here, so that keys are
+ * compared byte for byte.
  *
  * @api
  */

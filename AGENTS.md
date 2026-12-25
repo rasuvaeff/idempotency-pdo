@@ -108,9 +108,16 @@ make release-check
   back as a boolean (PostgreSQL), an integer or a string
   (`RecordRowMapper::isClaimed()`), including the `bit(1)` the Yii migration
   creates on MySQL.
+- **`key` is bytes on MySQL and MariaDB** (`varbinary(255)`). A `varchar`
+  key compares by the table's collation, and the defaults of both servers
+  ignore case: a request under `order-1` was answered with the record of
+  `Order-1` (0.1.0, #2). No binary collation has the same name on both
+  servers, hence the type. Do not "align" it with `yii3-idempotency-db`; the
+  "keys that differ only in case" scenario of `idempotency-testing` fails on
+  its `varchar` key.
 - **The table works for `rasuvaeff/yii3-idempotency-db` and the other way
   round.** Same columns and index; on MySQL `claimed` is `boolean` here and
-  `bit(1)` there. A schema change is a change for both packages: run each
+  `bit(1)` there, and `key` is `varbinary` here and `varchar` there. A schema change is a change for both packages: run each
   storage against the other's table on MySQL, MariaDB and PostgreSQL before
   releasing.
 - **`key` is a reserved word in MySQL.** It is always quoted through the
