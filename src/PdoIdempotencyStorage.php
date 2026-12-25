@@ -158,7 +158,11 @@ final readonly class PdoIdempotencyStorage implements IdempotencyStorage, Claime
     {
         $row = $this->row($key);
 
-        if ($row === null || !$this->mapper->isClaimed(row: $row) || !\is_string($row['fingerprint'] ?? null)) {
+        if ($row === null || !$this->mapper->isClaimed(row: $row)) {
+            return null;
+        }
+
+        if (!isset($row['fingerprint']) || !\is_string($row['fingerprint'])) {
             return null;
         }
 
