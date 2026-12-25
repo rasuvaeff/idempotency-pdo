@@ -66,13 +66,19 @@ final readonly class RecordRowMapper
             throw new InvalidRecordRowException(message: sprintf('Invalid key in DB row: %s', $e->getMessage()), code: $e->getCode(), previous: $e);
         }
 
+        try {
+            $fingerprint = new IdempotencyFingerprint(hash: $fingerprintHash);
+        } catch (\InvalidArgumentException $e) {
+            throw new InvalidRecordRowException(message: sprintf('Invalid fingerprint in DB row: %s', $e->getMessage()), code: $e->getCode(), previous: $e);
+        }
+
         $headers = $this->extractHeaders(row: $row);
 
         $expiresAtDate = $this->parseExpiresAt(expiresAt: $expiresAt);
 
         return IdempotencyRecord::restore(
             key: $key,
-            fingerprint: new IdempotencyFingerprint(hash: $fingerprintHash),
+            fingerprint: $fingerprint,
             response: new IdempotencyResponse(
                 statusCode: $statusCode,
                 headers: $headers,
