@@ -162,7 +162,7 @@ final readonly class PdoIdempotencyStorage implements IdempotencyStorage, Claime
             return null;
         }
 
-        if (!isset($row['fingerprint']) || !\is_string($row['fingerprint'])) {
+        if (!isset($row['fingerprint']) || !\is_string($row['fingerprint']) || $row['fingerprint'] === '') {
             return null;
         }
 

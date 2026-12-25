@@ -565,6 +565,10 @@ final class PdoIdempotencyStorageTest
         $loose = new PdoIdempotencyStorage(pdo: $pdo, clock: new FixedClock(), table: 'loose', gcDivisor: 0);
 
         Assert::null($loose->claimedFingerprint($this->key()));
+
+        $pdo->exec("UPDATE loose SET fingerprint = ''");
+
+        Assert::null($loose->claimedFingerprint($this->key()));
     }
 
     private function failOn(SpyPdo $pdo, string $verb, \PDOException $failure): void

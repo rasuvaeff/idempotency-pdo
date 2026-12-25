@@ -225,6 +225,17 @@ final class RecordRowMapperTest
         }
     }
 
+    public function throwsOnAnEmptyFingerprint(): void
+    {
+        try {
+            $this->mapper->map($this->row(fingerprint: ''));
+            Assert::fail('Expected InvalidRecordRowException');
+        } catch (InvalidRecordRowException $e) {
+            Assert::same($e->getMessage(), 'Invalid fingerprint in DB row: Fingerprint hash must not be empty');
+            Assert::instanceOf($e->getPrevious(), \InvalidArgumentException::class);
+        }
+    }
+
     public function readsABodyVerbatimWhenTheEncodingColumnIsMissing(): void
     {
         // a row written before the column existed holds the body as it came
