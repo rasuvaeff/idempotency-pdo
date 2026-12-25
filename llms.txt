@@ -1,0 +1,79 @@
+# rasuvaeff/idempotency-pdo
+
+PDO storage for `rasuvaeff/idempotency`: SQLite, MySQL, MariaDB, PostgreSQL.
+No framework, no database abstraction layer.
+
+## Install
+
+```bash
+composer require rasuvaeff/idempotency-pdo
+```
+
+## Rules
+
+- Namespace `Rasuvaeff\IdempotencyPdo`. Requires `ext-pdo`, `psr/clock`,
+  `rasuvaeff/idempotency` ^0.1.
+- The connection must use `PDO::ERRMODE_EXCEPTION`; the constructor throws
+  `InvalidArgumentException` otherwise.
+- Give the storage the same clock the middleware uses.
+- `claimTtlSeconds` must be longer than the slowest request: a claim past it
+  is taken over and the slow request's `store()` returns false.
+- The package runs no migrations: take the DDL from `IdempotencySchema`. The
+  table is compatible with `rasuvaeff/yii3-idempotency-db` in both directions.
+- The storage opens no transaction and never commits or rolls back the
+  caller's; it changes no connection attribute.
+- One storage object serves any number of concurrent requests: it keeps no
+  per-request state, ownership is in the `IdempotencyClaim` token.
+- Expired rows are removed by a probabilistic sweep (`gcDivisor`, default
+  1000) or by `deleteExpired()` on a schedule with `gcDivisor: 0`.
+- The table name is configuration, validated as `name` or `schema.name`;
+  never build it from user input.
+
+## API
+
+```php
+use Rasuvaeff\IdempotencyPdo\IdempotencySchema;
+use Rasuvaeff\IdempotencyPdo\PdoIdempotencyStorage;
+
+IdempotencySchema::create($pdo);                        // table + index, once
+IdempotencySchema::forDriver('pgsql', 'app.keys');      // list<string> of DDL: sqlite | mysql | pgsql
+IdempotencySchema::forConnection($pdo);                 // list<string> for the connection's database
+
+$storage = new PdoIdempotencyStorage(
+    pdo: $pdo,
+    clock: $clock,                 // Psr\Clock\ClockInterface
+    table: 'idempotency_keys',     // or 'schema.table'
+    claimTtlSeconds: 3600,         // >= 1
+    gcDivisor: 1000,               // >= 0; 0 turns the sweep off
+);
+
+$storage->load($key);                    // ?IdempotencyRecord; removes an expired record or a dead claim it meets
+$claim = $storage->claim($key, $fp);     // ?IdempotencyClaim; null when the key is taken
+$storage->store($claim, $record);        // bool; false when the claim was taken over
+$storage->release($claim);               // bool; false when the claim is no longer there
+$storage->claimedFingerprint($key);      // ?IdempotencyFingerprint of a claim in flight
+$storage->claimedDeadline($key);         // ?DateTimeImmutable, to the second
+$storage->deleteExpired();               // int rows deleted
+```
+
+Pass it as `storage:` to `Rasuvaeff\Idempotency\IdempotencyMiddleware`.
+
+## Behaviour worth knowing
+
+- Takeover needs a read: `load()` deletes a claim past its deadline, then
+  `claim()` succeeds. The middleware always reads first.
+- A body that is not valid UTF-8 or has a NUL byte is stored base64-encoded
+  (`body_encoding` column).
+- Inside the caller's transaction a claim commits or rolls back with it; a
+  refused claim does not abort a PostgreSQL transaction.
+- MySQL/MariaDB: a deadlock on a contested key outside a transaction is read
+  as "taken" (null / false); inside a transaction the `PDOException` is
+  rethrown.
+
+## Exceptions
+
+- `InvalidArgumentException`: bad constructor arguments; `store()` of a
+  record that does not belong to the claim.
+- `Rasuvaeff\IdempotencyPdo\Exception\InvalidRecordRowException`
+  (`InvalidArgumentException`): a corrupt row.
+- `PDOException`: database errors.
