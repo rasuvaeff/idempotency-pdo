@@ -34,8 +34,9 @@ plain `\PDO` connection. Namespace `Rasuvaeff\IdempotencyPdo\`.
    key to "unstick" a request without knowing its handler is dead.
 
 5. **Do not hand-edit the schema.** Take the statements from
-   `IdempotencySchema`. A narrower `body`, a missing `body_encoding` or a
-   non-unique `key` breaks the guarantees silently.
+   `IdempotencySchema`. A narrower `body`, a missing `body_encoding`, a
+   non-unique `key` or, on MySQL and MariaDB, a `varchar` key (it ignores
+   case) breaks the guarantees silently.
 
 6. **The table name is configuration.** `name` or `schema.name`, never built
    from a request.

@@ -90,8 +90,18 @@ foreach (IdempotencySchema::forDriver('mysql', 'idempotency_keys') as $statement
 
 The table has the columns and the index of the one `rasuvaeff/yii3-idempotency-db`
 creates. Both storages read each other's rows and work on each other's table,
-so moving from one to the other needs no data migration. One type differs: on
-MySQL and MariaDB `claimed` is `boolean` here and `bit(1)` in that migration.
+so moving from one to the other needs no data migration.
+
+Two types differ, on MySQL and MariaDB only. `claimed` is `boolean` here and
+`bit(1)` in that migration, which changes nothing. `key` is `varbinary` here
+and `varchar` there: under the default collation of both servers a `varchar`
+key ignores case, so a request under `order-1` is answered with the record of
+`Order-1`. If your table was created by that package or by version 0.1.0 of
+this one, make the key binary:
+
+```sql
+ALTER TABLE idempotency_keys MODIFY `key` varbinary(255) NOT NULL;
+```
 
 On MySQL and MariaDB `body` is `longtext`; elsewhere `text` is unbounded. A
 body that is not valid UTF-8 or contains a NUL byte is stored base64-encoded.
@@ -153,6 +163,8 @@ transaction back, and the `PDOException` reaches the caller.
   `/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)?\z/` and quoted.
 - The table name is configuration, not user input. Do not build it from a
   request.
+- Keys are compared byte for byte on every supported database created with
+  `IdempotencySchema`.
 - The table holds full response bodies and headers. The middleware of the
   core already leaves `Set-Cookie` out; treat the table as sensitive anyway
   and scope keys per caller with a scope resolver.

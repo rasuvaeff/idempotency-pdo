@@ -20,6 +20,9 @@ composer require rasuvaeff/idempotency-pdo
   is taken over and the slow request's `store()` returns false.
 - The package runs no migrations: take the DDL from `IdempotencySchema`. The
   table is compatible with `rasuvaeff/yii3-idempotency-db` in both directions.
+- On MySQL/MariaDB `key` is `varbinary(255)`, compared byte for byte. A table
+  from 0.1.0 or from `yii3-idempotency-db` has a `varchar` key that ignores
+  case: ``ALTER TABLE idempotency_keys MODIFY `key` varbinary(255) NOT NULL``.
 - The storage opens no transaction and never commits or rolls back the
   caller's; it changes no connection attribute.
 - One storage object serves any number of concurrent requests: it keeps no
