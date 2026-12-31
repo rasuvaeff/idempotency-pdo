@@ -9,6 +9,7 @@ use Rasuvaeff\Idempotency\IdempotencyFingerprint;
 use Rasuvaeff\Idempotency\IdempotencyKey;
 use Rasuvaeff\Idempotency\IdempotencyRecord;
 use Rasuvaeff\Idempotency\IdempotencyResponse;
+use Rasuvaeff\IdempotencyPdo\Exception\InvalidRecordRowException;
 use Rasuvaeff\IdempotencyPdo\IdempotencySchema;
 use Rasuvaeff\IdempotencyPdo\PdoIdempotencyStorage;
 use Rasuvaeff\IdempotencyPdo\Tests\Support\FixedClock;
@@ -416,6 +417,35 @@ final class PdoIdempotencyStorageTest
         $clock->moveTo('2026-01-01 00:10:00');
         Assert::null($storage->load($this->key()));
         Assert::same($this->rows($pdo), 0);
+    }
+
+    /**
+     * A row written in a format this version does not know, as after a
+     * rollback: an error while it is live, and gone once it has expired.
+     */
+    public function readingRemovesAnExpiredRecordItCannotDecode(): void
+    {
+        $clock = new FixedClock('2026-01-01 00:00:00');
+        $pdo = $this->database();
+        $storage = new PdoIdempotencyStorage(pdo: $pdo, clock: $clock, gcDivisor: 0);
+        $storage->store($this->claimed($storage), $this->record(expiresAt: '2026-01-01 00:10:00'));
+        $pdo->exec("UPDATE idempotency_keys SET headers = 'v9:unknown'");
+
+        $clock->moveTo('2026-01-01 00:09:59');
+        $refused = null;
+
+        try {
+            $storage->load($this->key());
+        } catch (InvalidRecordRowException $e) {
+            $refused = $e;
+        }
+        Assert::notNull($refused);
+        Assert::same($this->rows($pdo), 1);
+
+        $clock->moveTo('2026-01-01 00:10:00');
+        Assert::null($storage->load($this->key()));
+        Assert::same($this->rows($pdo), 0);
+        Assert::notNull($storage->claim($this->key(), $this->fingerprint()));
     }
 
     /**

@@ -68,6 +68,8 @@ Pass it as `storage:` to `Rasuvaeff\Idempotency\IdempotencyMiddleware`.
   `claim()` succeeds. The middleware always reads first.
 - A body that is not valid UTF-8 or has a NUL byte is stored base64-encoded
   (`body_encoding` column).
+- A live row that cannot be decoded throws `InvalidRecordRowException`; an
+  expired one is deleted unread.
 - Inside the caller's transaction a claim commits or rolls back with it; a
   refused claim does not abort a PostgreSQL transaction.
 - MySQL/MariaDB: a deadlock on a contested key outside a transaction is read
