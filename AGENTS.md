@@ -124,6 +124,9 @@ make release-check
   dialect (`$this->key`); the other columns are not reserved anywhere.
 - A body that is not valid UTF-8 or contains a NUL byte is base64-encoded and
   `body_encoding` records it; PostgreSQL rejects both in a `text` column.
+- **`load()` compares `expires_at` before it decodes the row.** A row in a
+  format this version does not know is an error while it is live and is deleted
+  once it has expired; the other way round it blocks its key for good.
 - Datetimes are stored as `Y-m-d H:i:s` strings in UTC.
 - Identifier patterns are anchored with `\z`, not `$`.
 - **The Unit suite covers the storage on in-memory SQLite.**

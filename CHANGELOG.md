@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 — 2026-12-31
+
+- **Fixed:** an expired record that cannot be decoded no longer blocks its key. The row was decoded before its `expires_at` was looked at, so a record in a format this version does not know was an error on every request until `deleteExpired()` ran, however long ago it had expired (#9).
+- Documentation: what a rollback to 0.2.0 needs.
+
 ## 0.2.1 — 2026-12-31
 
 - **Fixed:** a response with a header value that is not UTF-8, such as a file name in Latin-1, was never stored, and once the claim expired a retry ran the handler again. Such headers are stored as base64 and replayed byte for byte. Rows with other headers look as before; a version older than this one cannot read the new ones (#7).
