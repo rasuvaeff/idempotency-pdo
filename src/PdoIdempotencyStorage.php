@@ -222,7 +222,7 @@ final readonly class PdoIdempotencyStorage implements IdempotencyStorage, Claime
             throw new \InvalidArgumentException('Idempotency record does not belong to the claim');
         }
 
-        $headers = json_encode(value: $record->response->headers, flags: JSON_THROW_ON_ERROR);
+        $headers = $this->encodeHeaders($record->response->headers);
         [$body, $encoding] = $this->encodeBody($record->response->body);
         $expiresAt = $this->format($record->expiresAt);
 
@@ -360,6 +360,26 @@ final readonly class PdoIdempotencyStorage implements IdempotencyStorage, Claime
             if ($this->pdo->inTransaction()) {
                 throw $failure;
             }
+        }
+    }
+
+    /**
+     * JSON holds valid UTF-8 only, and a header value may be any bytes: a file
+     * name in Latin-1, for one. Failing here would lose the response of a
+     * request whose side effects are committed, so such headers go in as
+     * base64 inside a JSON list, a shape plain headers never have.
+     *
+     * @param array<string, list<string>> $headers
+     */
+    private function encodeHeaders(array $headers): string
+    {
+        try {
+            return json_encode(value: $headers, flags: JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return json_encode(
+                value: [RecordRowMapper::ENCODING_BASE64, array_map(static fn(array $values): array => array_map(base64_encode(...), $values), $headers)],
+                flags: JSON_THROW_ON_ERROR,
+            );
         }
     }
 

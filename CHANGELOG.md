@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-31
+
+- **Fixed:** a response with a header value that is not UTF-8, such as a file name in Latin-1, was never stored, and once the claim expired a retry ran the handler again. Such headers are stored as base64 and replayed byte for byte. Rows with other headers look as before; a version older than this one cannot read the new ones (#7).
+
 ## 0.2.0 — 2026-12-25
 
 - **Breaking: needs `rasuvaeff/idempotency` ^1.0.** The storage contract and the table are unchanged; take both in one command: `composer require -W rasuvaeff/idempotency:^1.0 rasuvaeff/idempotency-pdo:^0.2`.

@@ -343,6 +343,27 @@ final class PdoIdempotencyStorageTest
         );
     }
 
+    public function headersJsonCannotHoldAreReplayedByteForByte(): void
+    {
+        $pdo = $this->database();
+        $storage = new PdoIdempotencyStorage(pdo: $pdo, clock: new FixedClock(), gcDivisor: 0);
+        $headers = ['Content-Disposition' => ["attachment; filename=\"caf\xE9.pdf\"", 'plain'], 'X-Id' => ['42']];
+        $record = $this->record();
+
+        Assert::true($storage->store($this->claimed($storage), IdempotencyRecord::restore(
+            key: $record->key,
+            fingerprint: $record->fingerprint,
+            response: new IdempotencyResponse(statusCode: 201, headers: $headers, body: 'pdf'),
+            expiresAt: $record->expiresAt,
+        )));
+
+        Assert::same(
+            $pdo->query('SELECT headers FROM idempotency_keys')->fetchColumn(),
+            json_encode(['base64', ['Content-Disposition' => [base64_encode("attachment; filename=\"caf\xE9.pdf\""), 'cGxhaW4='], 'X-Id' => ['NDI=']]], JSON_THROW_ON_ERROR),
+        );
+        Assert::same($storage->load($this->key())?->response->headers, $headers);
+    }
+
     #[DataProvider('bodyProvider')]
     public function aBodyATextColumnCannotHoldIsStoredAsBase64(string $body, string $stored, string $encoding): void
     {

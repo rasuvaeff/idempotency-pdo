@@ -64,6 +64,13 @@ final class RecordRowMapperTest
         Assert::same($record->response->headers, []);
     }
 
+    public function mapsRowWithBase64Headers(): void
+    {
+        $record = $this->mapper->map($this->row(headers: '["base64",{"X-File":["Y2Fm6Q==","YQ=="]}]'));
+
+        Assert::same($record->response->headers, ['X-File' => ["caf\xE9", 'a']]);
+    }
+
     public function mapsRowWithNativeArrayHeaders(): void
     {
         $row = $this->row(headers: ['Content-Type' => ['text/html']]);
@@ -172,6 +179,10 @@ final class RecordRowMapperTest
         yield 'malformed headers json' => [['headers' => 'not-json'] + $base, 'headers'];
         yield 'headers json not array' => [['headers' => '"string"'] + $base, 'headers'];
         yield 'headers native non-string value' => [['headers' => ['X' => [123]]] + $base, 'header "X" value'];
+        yield 'headers a list of something else' => [['headers' => '["gzip",{"X":["YQ=="]}]'] + $base, 'header name'];
+        yield 'headers base64 without the headers' => [['headers' => '["base64"]'] + $base, 'expected array'];
+        yield 'headers base64 with a broken value' => [['headers' => '["base64",{"X":["%%%"]}]'] + $base, 'Invalid base64 in column "headers"'];
+        yield 'headers base64 with a value of another type' => [['headers' => '["base64",{"X":[1]}]'] + $base, 'header "X" value'];
         yield 'missing body' => [self::without($base, 'body'), 'body'];
         yield 'non-string body' => [['body' => 123] + $base, 'body'];
         yield 'missing expires_at' => [self::without($base, 'expires_at'), 'expires_at'];
