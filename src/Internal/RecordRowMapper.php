@@ -140,7 +140,7 @@ final readonly class RecordRowMapper
             }
 
             try {
-                return $this->validateHeaders(
+                return $this->decodeHeaders(
                     headers: json_decode(json: $row['headers'], associative: true, flags: JSON_THROW_ON_ERROR),
                 );
             } catch (\JsonException $e) {
@@ -149,7 +149,7 @@ final readonly class RecordRowMapper
         }
 
         if (\is_array($row['headers'])) {
-            return $this->validateHeaders(headers: $row['headers']);
+            return $this->decodeHeaders(headers: $row['headers']);
         }
 
         throw new InvalidRecordRowException(
@@ -158,6 +158,34 @@ final readonly class RecordRowMapper
                 get_debug_type($row['headers']),
             ),
         );
+    }
+
+    /**
+     * Plain headers, or `["base64", headers]` for the ones JSON cannot hold.
+     *
+     * @return array<string, list<string>>
+     */
+    private function decodeHeaders(mixed $headers): array
+    {
+        if (!\is_array($headers) || !array_is_list($headers) || ($headers[0] ?? null) !== self::ENCODING_BASE64) {
+            return $this->validateHeaders(headers: $headers);
+        }
+
+        return array_map(
+            fn(array $values): array => array_map($this->decodeHeaderValue(...), $values),
+            $this->validateHeaders(headers: $headers[1] ?? null),
+        );
+    }
+
+    private function decodeHeaderValue(string $value): string
+    {
+        $decoded = base64_decode($value, strict: true);
+
+        if ($decoded === false) {
+            throw new InvalidRecordRowException(message: 'Invalid base64 in column "headers" of idempotency record row');
+        }
+
+        return $decoded;
     }
 
     /**
